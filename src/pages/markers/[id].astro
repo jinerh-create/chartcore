@@ -1,0 +1,259 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getMarker, getUserById } from '../../lib/db';
+
+const user   = (Astro.locals as any).user;
+const db     = (Astro.locals as any).db as D1Database;
+const marker = await getMarker(db, Astro.params.id!);
+
+if (!marker) return Astro.redirect('/markers');
+
+const owner = await getUserById(db, marker.user_id);
+const canEdit = marker.user_id === user.id || user.role === 'admin';
+
+const CAT_ICONS: Record<string,string> = {
+  island:'🏝',anchorage:'⚓',fuel:'⛽',beach:'🏖',dive:'🤿',fishing:'🎣',resort:'🏨',
+  danger:'⚠',harbor:'🚢',surf:'🏄',shark:'🦈',emergency:'🆘',reef:'🪸',wreck:'🛳',
+  buoy:'🔴',channel:'↔',sandbank:'⬜',custom:'📍'
+};
+const CAT_COLORS: Record<string,string> = {
+  island:'#00d4ff',anchorage:'#00e676',fuel:'#ffbb00',beach:'#ff9800',dive:'#4fc3f7',
+  fishing:'#26c6da',resort:'#ce93d8',danger:'#ff3b5c',harbor:'#80cbc4',surf:'#29b6f6',
+  shark:'#ef5350',emergency:'#ff1744',reef:'#26a69a',wreck:'#8d6e63',buoy:'#ffd740',
+  channel:'#40c4ff',sandbank:'#ffe082',custom:'#9e9e9e'
+};
+const icon  = CAT_ICONS[marker.category]  ?? '📍';
+const color = CAT_COLORS[marker.category] ?? marker.color;
+
+let photos: string[] = [];
+try { photos = JSON.parse(marker.photos ?? '[]'); } catch {}
+---
+<BaseLayout title={marker.name}>
+  <div class="page-content" style="max-width:700px;margin:0 auto">
+
+    <!-- Back + actions -->
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px">
+      <a href="/markers" class="btn btn-ghost btn-sm">← Back</a>
+      <span style="flex:1"/>
+      <a href={`/?fly=${marker.lat},${marker.lng}`} class="btn btn-ghost btn-sm">View on Map</a>
+      {canEdit && <button class="btn btn-primary btn-sm" id="editBtn">Edit</button>}
+      {canEdit && <button class="btn btn-danger btn-sm" id="deleteBtn">Delete</button>}
+    </div>
+
+    <!-- Header -->
+    <div class="card" style={`margin-bottom:16px;border-color:${color}44`}>
+      <div style="display:flex;align-items:flex-start;gap:16px">
+        <div style={`width:56px;height:56px;border-radius:12px;background:${color}18;display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0;border:1px solid ${color}44`}>
+          {icon}
+        </div>
+        <div style="flex:1;min-width:0">
+          <h1 style="font-size:20px;font-weight:700;margin-bottom:4px">{marker.name}</h1>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span class="badge" style={`background:${color}18;color:${color};border:1px solid ${color}44`}>
+              {marker.category.charAt(0).toUpperCase()+marker.category.slice(1)}
+            </span>
+            {marker.is_public  ? <span class="badge badge-green">Public</span>  : <span class="badge badge-muted">Private</span>}
+            {marker.is_verified? <span class="badge badge-gold">✓ Verified</span> : null}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Coordinates -->
+    <div class="card" style="margin-bottom:16px">
+      <div style="font-family:'Orbitron',sans-serif;font-size:11px;color:var(--muted);margin-bottom:10px">LOCATION</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:2px">Latitude</div>
+          <div style="font-family:monospace;font-size:15px;color:var(--cyan)">{marker.lat.toFixed(6)}°N</div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:2px">Longitude</div>
+          <div style="font-family:monospace;font-size:15px;color:var(--cyan)">{marker.lng.toFixed(6)}°E</div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:2px">DMS</div>
+          <div style="font-family:monospace;font-size:12px;color:var(--text)" id="dmsCoord">–</div>
+        </div>
+        {marker.depth && (
+          <div>
+            <div style="font-size:11px;color:var(--muted);margin-bottom:2px">Depth</div>
+            <div style="font-size:15px;font-weight:600;color:var(--text)">{marker.depth}m</div>
+          </div>
+        )}
+      </div>
+    </div>
+
+    <!-- Details grid -->
+    {(marker.description || marker.notes || marker.visibility || marker.tidal_info || marker.contact_info) && (
+      <div class="card" style="margin-bottom:16px">
+        <div style="font-family:'Orbitron',sans-serif;font-size:11px;color:var(--muted);margin-bottom:10px">DETAILS</div>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          {marker.description && (
+            <div>
+              <div style="font-size:11px;color:var(--muted);margin-bottom:3px">Description</div>
+              <div style="font-size:14px;color:var(--text);line-height:1.6">{marker.description}</div>
+            </div>
+          )}
+          {marker.notes && (
+            <div>
+              <div style="font-size:11px;color:var(--muted);margin-bottom:3px">Notes</div>
+              <div style="font-size:13px;color:var(--text);line-height:1.6;white-space:pre-wrap">{marker.notes}</div>
+            </div>
+          )}
+          {marker.visibility && (
+            <div>
+              <div style="font-size:11px;color:var(--muted);margin-bottom:3px">Visibility</div>
+              <div style="font-size:13px">{marker.visibility}</div>
+            </div>
+          )}
+          {marker.tidal_info && (
+            <div>
+              <div style="font-size:11px;color:var(--muted);margin-bottom:3px">Tidal Info</div>
+              <div style="font-size:13px">{marker.tidal_info}</div>
+            </div>
+          )}
+          {marker.contact_info && (
+            <div>
+              <div style="font-size:11px;color:var(--muted);margin-bottom:3px">Contact</div>
+              <div style="font-size:13px">{marker.contact_info}</div>
+            </div>
+          )}
+        </div>
+      </div>
+    )}
+
+    <!-- Photos -->
+    {photos.length > 0 && (
+      <div class="card" style="margin-bottom:16px">
+        <div style="font-family:'Orbitron',sans-serif;font-size:11px;color:var(--muted);margin-bottom:10px">PHOTOS ({photos.length})</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px">
+          {photos.map((url: string) => (
+            <a href={url} target="_blank">
+              <img src={url} alt="Marker photo" style="width:100%;height:100px;object-fit:cover;border-radius:6px;border:1px solid var(--border)"/>
+            </a>
+          ))}
+        </div>
+      </div>
+    )}
+
+    <!-- Meta -->
+    <div class="card">
+      <div style="font-family:'Orbitron',sans-serif;font-size:11px;color:var(--muted);margin-bottom:10px">META</div>
+      <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted)">
+        <div style="display:flex;justify-content:space-between">
+          <span>Added by</span>
+          <span style="color:var(--text)">{owner?.name ?? 'Unknown'}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between">
+          <span>Created</span>
+          <span style="color:var(--text)">{new Date(marker.created_at).toLocaleString()}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between">
+          <span>Updated</span>
+          <span style="color:var(--text)">{new Date(marker.updated_at).toLocaleString()}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between">
+          <span>ID</span>
+          <span style="font-family:monospace;color:var(--muted)">{marker.id}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Modal -->
+  {canEdit && (
+    <div id="editModal" style="display:none" class="modal-backdrop">
+      <div class="modal">
+        <div class="modal-header">
+          <span class="modal-title">Edit Marker</span>
+          <button onclick="document.getElementById('editModal').style.display='none'" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px">×</button>
+        </div>
+        <div class="modal-body">
+          {[
+            { id:'eName',     label:'Name *',           val: marker.name,         type:'text' },
+            { id:'eDesc',     label:'Description',      val: marker.description,  type:'text' },
+            { id:'eNotes',    label:'Notes',            val: marker.notes,        type:'textarea' },
+            { id:'eDepth',    label:'Depth (m)',        val: marker.depth,        type:'number' },
+            { id:'eViz',      label:'Visibility',       val: marker.visibility,   type:'text' },
+            { id:'eTidal',    label:'Tidal Info',       val: marker.tidal_info,   type:'text' },
+            { id:'eContact',  label:'Contact Info',     val: marker.contact_info, type:'text' },
+          ].map(f => (
+            <div class="field">
+              <label>{f.label}</label>
+              {f.type === 'textarea'
+                ? <textarea class="input" id={f.id}>{f.val ?? ''}</textarea>
+                : <input class="input" id={f.id} type={f.type} value={f.val ?? ''}/>
+              }
+            </div>
+          ))}
+          <div class="field">
+            <label>Category</label>
+            <select class="input" id="eCat">
+              {Object.keys(CAT_ICONS).map(c => (
+                <option value={c} selected={c === marker.category}>{CAT_ICONS[c]} {c.charAt(0).toUpperCase()+c.slice(1)}</option>
+              ))}
+            </select>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">
+            <input type="checkbox" id="ePublic" checked={marker.is_public === 1} style="accentColor:var(--cyan)"/>
+            Make public
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" onclick="document.getElementById('editModal').style.display='none'">Cancel</button>
+          <button class="btn btn-primary" onclick="saveEdit()">Save Changes</button>
+        </div>
+      </div>
+    </div>
+  )}
+</BaseLayout>
+
+<script define:vars={{ markerId: marker.id, lat: marker.lat, lng: marker.lng }}>
+  // DMS conversion
+  function toDMS(dd, isLat) {
+    const dir = isLat ? (dd>=0?'N':'S') : (dd>=0?'E':'W');
+    const abs = Math.abs(dd);
+    const d = Math.floor(abs);
+    const m = Math.floor((abs-d)*60);
+    const s = ((abs-d-m/60)*3600).toFixed(1);
+    return `${d}°${m}'${s}"${dir}`;
+  }
+  document.getElementById('dmsCoord').textContent = `${toDMS(lat,true)}, ${toDMS(lng,false)}`;
+
+  // Edit
+  const editBtn = document.getElementById('editBtn');
+  if (editBtn) editBtn.addEventListener('click', () => {
+    document.getElementById('editModal').style.display = 'flex';
+  });
+
+  async function saveEdit() {
+    const body = {
+      name:         document.getElementById('eName').value.trim(),
+      description:  document.getElementById('eDesc').value.trim() || null,
+      notes:        document.getElementById('eNotes').value.trim() || null,
+      depth:        document.getElementById('eDepth').value ? parseFloat(document.getElementById('eDepth').value) : null,
+      visibility:   document.getElementById('eViz').value.trim() || null,
+      tidal_info:   document.getElementById('eTidal').value.trim() || null,
+      contact_info: document.getElementById('eContact').value.trim() || null,
+      category:     document.getElementById('eCat').value,
+      is_public:    document.getElementById('ePublic').checked ? 1 : 0,
+    };
+    if (!body.name) { alert('Name required'); return; }
+    const res = await fetch(`/api/markers/${markerId}`, {
+      method: 'PATCH', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)
+    });
+    if (res.ok) window.location.reload();
+    else alert('Failed to save');
+  }
+  window.saveEdit = saveEdit;
+
+  // Delete
+  const deleteBtn = document.getElementById('deleteBtn');
+  if (deleteBtn) deleteBtn.addEventListener('click', async () => {
+    if (!confirm('Delete this marker? This cannot be undone.')) return;
+    const res = await fetch(`/api/markers/${markerId}`, { method: 'DELETE' });
+    if (res.ok) window.location.href = '/markers';
+    else alert('Failed to delete');
+  });
+</script>

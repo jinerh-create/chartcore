@@ -1,0 +1,31 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ChartMap from '../components/map/ChartMap';
+import { listMarkers, listRoutes, listMvIslands } from '../lib/db';
+import 'leaflet/dist/leaflet.css';
+
+const user = (Astro.locals as any).user;
+const db   = (Astro.locals as any).db as D1Database;
+
+const [markers, routes, mvIslands] = await Promise.all([
+  listMarkers(db, { userId: user.id }),
+  listRoutes(db, user.id),
+  listMvIslands(db),
+]);
+---
+<BaseLayout title="Map" fullscreen={true}>
+  <div style="position:absolute;inset:0">
+    <ChartMap
+      client:load
+      initialMarkers={markers}
+      initialRoutes={routes}
+      mvIslands={mvIslands}
+      userId={user.id}
+      isAdmin={user.role === 'admin'}
+    />
+  </div>
+</BaseLayout>
+
+<style>
+  :global(#app-shell) { overflow: hidden; }
+</style>

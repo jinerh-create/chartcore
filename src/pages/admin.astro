@@ -1,0 +1,152 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { listUsers } from '../lib/db';
+
+const user = (Astro.locals as any).user;
+if (user.role !== 'admin') return Astro.redirect('/');
+
+const db    = (Astro.locals as any).db as D1Database;
+const users = await listUsers(db);
+
+const counts = await db.batch([
+  db.prepare('SELECT COUNT(*) as c FROM markers'),
+  db.prepare('SELECT COUNT(*) as c FROM routes'),
+  db.prepare('SELECT COUNT(*) as c FROM tracks'),
+  db.prepare('SELECT COUNT(*) as c FROM mv_islands'),
+  db.prepare('SELECT COUNT(*) as c FROM mv_dive_sites'),
+  db.prepare('SELECT COUNT(*) as c FROM teams'),
+]);
+const [mkr, rts, trk, isl, div, tm] = counts.map((r: any) => r.results?.[0]?.c ?? 0);
+---
+<BaseLayout title="Admin">
+  <div class="page-content">
+    <div class="page-header">
+      <h1 class="page-title">Admin Panel</h1>
+      <button class="btn btn-primary" id="addUserBtn">+ Add User</button>
+    </div>
+
+    <div class="stats-row" style="margin-bottom:24px">
+      <div class="stat-card"><div class="stat-num">{users.length}</div><div class="stat-lbl">Users</div></div>
+      <div class="stat-card"><div class="stat-num">{mkr}</div><div class="stat-lbl">Markers</div></div>
+      <div class="stat-card"><div class="stat-num">{rts}</div><div class="stat-lbl">Routes</div></div>
+      <div class="stat-card"><div class="stat-num">{trk}</div><div class="stat-lbl">Tracks</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:var(--cyan)">{isl}</div><div class="stat-lbl">MV Islands</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:#4fc3f7">{div}</div><div class="stat-lbl">Dive Sites</div></div>
+      <div class="stat-card"><div class="stat-num">{tm}</div><div class="stat-lbl">Teams</div></div>
+    </div>
+
+    <div style="font-family:'Orbitron',sans-serif;font-size:12px;color:var(--cyan);margin-bottom:12px">USERS</div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:24px">
+      {users.map(u => (
+        <div class="card">
+          <div style="display:flex;align-items:center;gap:12px">
+            <div style={`width:40px;height:40px;border-radius:50%;background:${u.avatar_color}22;color:${u.avatar_color};display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;flex-shrink:0`}>
+              {u.name.charAt(0).toUpperCase()}
+            </div>
+            <div style="flex:1">
+              <div style="font-weight:600;font-size:14px">{u.name}</div>
+              <div style="font-size:12px;color:var(--muted)">@{u.username}</div>
+            </div>
+            <span class={`badge ${u.role==='admin'?'badge-gold':'badge-cyan'}`}>{u.role}</span>
+            <span class={`badge ${u.is_active?'badge-green':'badge-red'}`}>{u.is_active?'Active':'Inactive'}</span>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-ghost btn-sm" onclick={`editUser('${u.id}','${u.name}','${u.username}','${u.role}','${u.avatar_color}')`}>Edit</button>
+              <button class="btn btn-danger btn-sm" onclick={`toggleUser('${u.id}',${u.is_active})`}>
+                {u.is_active ? 'Deactivate' : 'Activate'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+
+  <!-- Add User Modal -->
+  <div id="addUserModal" style="display:none" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-title" id="modalTitle">Add User</span>
+        <button onclick="closeModal()" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px">×</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editUserId"/>
+        <div class="field">
+          <label>Full Name *</label>
+          <input class="input" id="uName" placeholder="John Smith"/>
+        </div>
+        <div class="field">
+          <label>Username *</label>
+          <input class="input" id="uUsername" placeholder="jsmith"/>
+        </div>
+        <div class="field">
+          <label>PIN *</label>
+          <input class="input" id="uPin" type="password" placeholder="4-6 digit PIN" inputmode="numeric" maxlength="6"/>
+        </div>
+        <div class="field">
+          <label>Role</label>
+          <select class="input" id="uRole">
+            <option value="user">User</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Avatar Color</label>
+          <input type="color" class="input" id="uColor" value="#00d4ff" style="height:40px;padding:4px"/>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveUser()">Save User</button>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  const modal = document.getElementById('addUserModal') as HTMLElement;
+  document.getElementById('addUserBtn')!.addEventListener('click', () => {
+    (document.getElementById('editUserId') as HTMLInputElement).value = '';
+    (document.getElementById('modalTitle') as HTMLElement).textContent = 'Add User';
+    modal.style.display = 'flex';
+  });
+
+  function closeModal() { modal.style.display = 'none'; }
+
+  (window as any).editUser = function(id: string, name: string, username: string, role: string, color: string) {
+    (document.getElementById('editUserId') as HTMLInputElement).value = id;
+    (document.getElementById('uName') as HTMLInputElement).value = name;
+    (document.getElementById('uUsername') as HTMLInputElement).value = username;
+    (document.getElementById('uRole') as HTMLSelectElement).value = role;
+    (document.getElementById('uColor') as HTMLInputElement).value = color;
+    (document.getElementById('modalTitle') as HTMLElement).textContent = 'Edit User';
+    modal.style.display = 'flex';
+  };
+
+  async function saveUser() {
+    const id   = (document.getElementById('editUserId') as HTMLInputElement).value;
+    const name = (document.getElementById('uName') as HTMLInputElement).value.trim();
+    const user = (document.getElementById('uUsername') as HTMLInputElement).value.trim().toLowerCase();
+    const pin  = (document.getElementById('uPin') as HTMLInputElement).value.trim();
+    const role = (document.getElementById('uRole') as HTMLSelectElement).value;
+    const color= (document.getElementById('uColor') as HTMLInputElement).value;
+    if (!name || !user) { alert('Name and username required'); return; }
+    if (!id && !pin) { alert('PIN required for new users'); return; }
+    const url    = id ? `/api/admin/users/${id}` : '/api/admin/users';
+    const method = id ? 'PATCH' : 'POST';
+    const body: any = { name, username: user, role, avatar_color: color };
+    if (pin) body.pin = pin;
+    const res = await fetch(url, { method, headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    if (res.ok) window.location.reload();
+    else { const d = await res.json() as any; alert(d.error ?? 'Failed'); }
+  }
+
+  (window as any).toggleUser = async function(id: string, active: number) {
+    if (!confirm(active ? 'Deactivate this user?' : 'Activate this user?')) return;
+    const res = await fetch(`/api/admin/users/${id}`, {
+      method: 'PATCH',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ is_active: active ? 0 : 1 }),
+    });
+    if (res.ok) window.location.reload();
+  };
+</script>

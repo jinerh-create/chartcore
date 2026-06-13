@@ -1,0 +1,123 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { listLayers } from '../lib/db';
+
+const user   = (Astro.locals as any).user;
+const db     = (Astro.locals as any).db as D1Database;
+const layers = await listLayers(db, user.id);
+---
+<BaseLayout title="Layers">
+  <div class="page-content">
+    <div class="page-header">
+      <h1 class="page-title">Map Layers</h1>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost" id="importKMLBtn">Import KML/GeoJSON</button>
+        <button class="btn btn-primary" id="newLayerBtn">+ New Layer</button>
+      </div>
+    </div>
+
+    <p style="color:var(--muted);font-size:13px;margin-bottom:20px">
+      Layers allow you to draw custom zones, channels, restricted areas, and overlays on the map. Import KML files from Google Earth or GeoJSON from any mapping tool.
+    </p>
+
+    {layers.length === 0 ? (
+      <div style="text-align:center;padding:60px 20px;color:var(--muted)">
+        <div style="font-size:32px;margin-bottom:12px">🗂</div>
+        <div>No custom layers yet.</div>
+      </div>
+    ) : (
+      <div style="display:flex;flex-direction:column;gap:10px">
+        {layers.map(l => (
+          <div class="card">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div style={`width:14px;height:14px;border-radius:3px;background:${l.color};flex-shrink:0`}/>
+              <div style="flex:1">
+                <div style="font-weight:600;font-size:14px">{l.name}</div>
+                {l.description && <div style="font-size:12px;color:var(--muted)">{l.description}</div>}
+                <div style="font-size:11px;color:var(--muted);margin-top:2px">{l.layer_type} · opacity {l.opacity}</div>
+              </div>
+              {l.is_public ? <span class="badge badge-green">Public</span> : <span class="badge badge-muted">Private</span>}
+              <a href={`/?layer=${l.id}`} class="btn btn-ghost btn-sm">View</a>
+            </div>
+          </div>
+        ))}
+      </div>
+    )}
+
+    <!-- Import modal -->
+    <div id="importModal" style="display:none" class="modal-backdrop">
+      <div class="modal">
+        <div class="modal-header">
+          <span class="modal-title">Import Layer</span>
+          <button onclick="document.getElementById('importModal').style.display='none'" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="field">
+            <label>Layer Name *</label>
+            <input class="input" id="importName" placeholder="e.g. Marine Protected Areas"/>
+          </div>
+          <div class="field">
+            <label>File (GeoJSON or KML)</label>
+            <input type="file" accept=".geojson,.json,.kml" id="importFile" class="input" style="padding:6px"/>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="field">
+              <label>Color</label>
+              <input type="color" class="input" id="importColor" value="#00d4ff" style="height:40px;padding:4px"/>
+            </div>
+            <div class="field">
+              <label>Opacity</label>
+              <input type="range" min="0.1" max="1" step="0.05" value="0.6" id="importOpacity" style="width:100%;margin-top:8px"/>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" onclick="document.getElementById('importModal').style.display='none'">Cancel</button>
+          <button class="btn btn-primary" onclick="doImport()">Import</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  document.getElementById('importKMLBtn')!.addEventListener('click', () => {
+    (document.getElementById('importModal') as HTMLElement).style.display = 'flex';
+  });
+  document.getElementById('newLayerBtn')!.addEventListener('click', () => {
+    (document.getElementById('importModal') as HTMLElement).style.display = 'flex';
+  });
+
+  async function doImport() {
+    const name  = (document.getElementById('importName') as HTMLInputElement).value.trim();
+    const file  = (document.getElementById('importFile') as HTMLInputElement).files?.[0];
+    const color = (document.getElementById('importColor') as HTMLInputElement).value;
+    const opacity = parseFloat((document.getElementById('importOpacity') as HTMLInputElement).value);
+    if (!name || !file) { alert('Name and file required'); return; }
+    const text = await file.text();
+    let geojson: any;
+    if (file.name.endsWith('.kml')) {
+      const parser = new DOMParser();
+      const kml = parser.parseFromString(text, 'text/xml');
+      const coords = kml.querySelectorAll('coordinates');
+      const features: any[] = [];
+      coords.forEach(c => {
+        const pts = c.textContent!.trim().split(/\s+/).map(p => {
+          const [lng,lat] = p.split(',').map(Number);
+          return [lng,lat];
+        });
+        if (pts.length > 1) features.push({ type:'Feature', geometry:{ type:'LineString', coordinates:pts }, properties:{} });
+      });
+      geojson = { type:'FeatureCollection', features };
+    } else {
+      geojson = JSON.parse(text);
+    }
+    const res = await fetch('/api/layers', {
+      method: 'POST',
+      headers: { 'Content-Type':'application/json' },
+      body: JSON.stringify({ name, geojson: JSON.stringify(geojson), color, opacity }),
+    });
+    if (res.ok) window.location.reload();
+    else alert('Import failed');
+  }
+</script>

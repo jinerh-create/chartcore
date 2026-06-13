@@ -1,0 +1,84 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+const user = (Astro.locals as any).user;
+const db   = (Astro.locals as any).db as D1Database;
+
+const markerCount = await db.prepare('SELECT COUNT(*) as c FROM markers WHERE user_id = ?').bind(user.id).first<any>();
+const routeCount  = await db.prepare('SELECT COUNT(*) as c FROM routes WHERE user_id = ?').bind(user.id).first<any>();
+const trackCount  = await db.prepare('SELECT COUNT(*) as c FROM tracks WHERE user_id = ?').bind(user.id).first<any>();
+const teamCount   = await db.prepare('SELECT COUNT(*) as c FROM team_members WHERE user_id = ?').bind(user.id).first<any>();
+---
+<BaseLayout title="Profile">
+  <div class="page-content" style="max-width:640px;margin:0 auto">
+    <!-- Profile card -->
+    <div class="card" style="margin-bottom:20px;text-align:center">
+      <div style={`width:80px;height:80px;border-radius:50%;background:${user.avatar_color}22;color:${user.avatar_color};border:2px solid ${user.avatar_color};display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:700;margin:0 auto 14px`}>
+        {user.name.charAt(0).toUpperCase()}
+      </div>
+      <div style="font-size:20px;font-weight:700;margin-bottom:4px">{user.name}</div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:8px">@{user.username}</div>
+      <span class={`badge ${user.role === 'admin' ? 'badge-gold' : 'badge-cyan'}`}>{user.role}</span>
+      <div style="margin-top:8px;font-size:11px;color:var(--muted)">Member since {new Date(user.created_at).toLocaleDateString()}</div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-row" style="margin-bottom:20px">
+      <div class="stat-card"><div class="stat-num">{markerCount?.c ?? 0}</div><div class="stat-lbl">Markers</div></div>
+      <div class="stat-card"><div class="stat-num">{routeCount?.c ?? 0}</div><div class="stat-lbl">Routes</div></div>
+      <div class="stat-card"><div class="stat-num">{trackCount?.c ?? 0}</div><div class="stat-lbl">Tracks</div></div>
+      <div class="stat-card"><div class="stat-num">{teamCount?.c ?? 0}</div><div class="stat-lbl">Teams</div></div>
+    </div>
+
+    <!-- Change PIN -->
+    <div class="card" style="margin-bottom:16px">
+      <div style="font-family:'Orbitron',sans-serif;font-size:12px;color:var(--cyan);margin-bottom:14px">CHANGE PIN</div>
+      <div class="field">
+        <label>Current PIN</label>
+        <input class="input" type="password" id="oldPin" placeholder="Current PIN" inputmode="numeric"/>
+      </div>
+      <div class="field">
+        <label>New PIN</label>
+        <input class="input" type="password" id="newPin" placeholder="New PIN (4-6 digits)" inputmode="numeric" maxlength="6"/>
+      </div>
+      <div class="field">
+        <label>Confirm New PIN</label>
+        <input class="input" type="password" id="confirmPin" placeholder="Confirm new PIN" inputmode="numeric" maxlength="6"/>
+      </div>
+      <button class="btn btn-primary" onclick="changePin()">Update PIN</button>
+      <div id="pinMsg" style="display:none;margin-top:10px;font-size:13px"></div>
+    </div>
+
+    <!-- Sign out -->
+    <form method="post" action="/api/auth/logout">
+      <button class="btn btn-danger" style="width:100%;justify-content:center" type="submit">Sign Out</button>
+    </form>
+  </div>
+</BaseLayout>
+
+<script>
+  async function changePin() {
+    const old    = (document.getElementById('oldPin') as HTMLInputElement).value;
+    const newP   = (document.getElementById('newPin') as HTMLInputElement).value;
+    const confirm= (document.getElementById('confirmPin') as HTMLInputElement).value;
+    const msg    = document.getElementById('pinMsg')!;
+    if (newP !== confirm) { msg.style.display='block'; msg.style.color='var(--red)'; msg.textContent='PINs do not match'; return; }
+    if (newP.length < 4)  { msg.style.display='block'; msg.style.color='var(--red)'; msg.textContent='PIN must be at least 4 digits'; return; }
+    const res = await fetch('/api/profile/pin', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ old_pin: old, new_pin: newP }),
+    });
+    const data = await res.json() as any;
+    msg.style.display = 'block';
+    if (res.ok) {
+      msg.style.color = 'var(--green)';
+      msg.textContent = 'PIN updated successfully';
+      (document.getElementById('oldPin') as HTMLInputElement).value = '';
+      (document.getElementById('newPin') as HTMLInputElement).value = '';
+      (document.getElementById('confirmPin') as HTMLInputElement).value = '';
+    } else {
+      msg.style.color = 'var(--red)';
+      msg.textContent = data.error ?? 'Failed to update PIN';
+    }
+  }
+</script>

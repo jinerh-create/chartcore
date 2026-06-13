@@ -1,0 +1,48 @@
+---
+import '../styles/global.css';
+const error = Astro.url.searchParams.get('error');
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sign In · ChartCore</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+</head>
+<body>
+<div class="login-page">
+  <div class="login-card">
+    <div class="login-logo">
+      <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+        <circle cx="18" cy="18" r="16" stroke="#00d4ff" stroke-width="2"/>
+        <path d="M5 18 C5 10 10 6 18 6 C26 6 31 10 31 18" stroke="#00d4ff" stroke-width="2" fill="none"/>
+        <path d="M9 23 C12 19 15 16 18 18 C21 20 24 22 28 23" stroke="#00d4ff" stroke-width="1.5" fill="none"/>
+        <circle cx="18" cy="18" r="2.5" fill="#00d4ff"/>
+      </svg>
+      CHARTCORE
+    </div>
+    <div class="login-sub">Marine Navigation & Mapping Platform</div>
+
+    {error && <div class="error-msg">Invalid credentials. Please try again.</div>}
+
+    <form method="post" action="/api/auth/login">
+      <div class="field">
+        <label>Username</label>
+        <input class="input" name="username" type="text" autocomplete="username" autofocus required placeholder="Enter username"/>
+      </div>
+      <div class="field">
+        <label>PIN</label>
+        <input class="input" name="pin" type="password" autocomplete="current-password" required placeholder="4-digit PIN" inputmode="numeric" maxlength="6"/>
+      </div>
+      <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:8px" type="submit">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>
+        </svg>
+        Sign In
+      </button>
+    </form>
+  </div>
+</div>
+</body>
+</html>

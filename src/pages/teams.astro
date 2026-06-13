@@ -1,0 +1,115 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getUserTeams } from '../lib/db';
+
+const user  = (Astro.locals as any).user;
+const db    = (Astro.locals as any).db as D1Database;
+const teams = await getUserTeams(db, user.id);
+---
+<BaseLayout title="Teams">
+  <div class="page-content">
+    <div class="page-header">
+      <h1 class="page-title">Teams</h1>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost" id="joinBtn">Join Team</button>
+        <button class="btn btn-primary" id="createBtn">+ Create Team</button>
+      </div>
+    </div>
+
+    <p style="color:var(--muted);font-size:13px;margin-bottom:20px">
+      Share markers, routes, and layers with your crew. Team members can collaborate in real time on the same chart workspace.
+    </p>
+
+    {teams.length === 0 ? (
+      <div style="text-align:center;padding:60px 20px;color:var(--muted)">
+        <div style="font-size:32px;margin-bottom:12px">👥</div>
+        <div>Not part of any team yet. Create one or join with an invite code.</div>
+      </div>
+    ) : (
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px">
+        {teams.map(t => (
+          <div class="card">
+            <div style="font-weight:600;font-size:15px;margin-bottom:4px">{t.name}</div>
+            {t.description && <div style="font-size:12px;color:var(--muted);margin-bottom:8px">{t.description}</div>}
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px">
+              <div style="font-size:11px;font-family:monospace;color:var(--cyan);background:rgba(0,212,255,0.1);padding:4px 10px;border-radius:20px">
+                {t.invite_code}
+              </div>
+              <a href={`/teams/${t.id}`} class="btn btn-ghost btn-sm">View</a>
+            </div>
+          </div>
+        ))}
+      </div>
+    )}
+
+    <!-- Create Team -->
+    <div id="createModal" style="display:none" class="modal-backdrop">
+      <div class="modal">
+        <div class="modal-header">
+          <span class="modal-title">Create Team</span>
+          <button onclick="document.getElementById('createModal').style.display='none'" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="field">
+            <label>Team Name *</label>
+            <input class="input" id="teamName" placeholder="e.g. Island Explorers"/>
+          </div>
+          <div class="field">
+            <label>Description</label>
+            <textarea class="input" id="teamDesc" placeholder="Optional description" rows="2"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" onclick="document.getElementById('createModal').style.display='none'">Cancel</button>
+          <button class="btn btn-primary" onclick="createTeam()">Create</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Join Team -->
+    <div id="joinModal" style="display:none" class="modal-backdrop">
+      <div class="modal">
+        <div class="modal-header">
+          <span class="modal-title">Join Team</span>
+          <button onclick="document.getElementById('joinModal').style.display='none'" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="field">
+            <label>Invite Code *</label>
+            <input class="input" id="inviteCode" placeholder="Enter invite code"/>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" onclick="document.getElementById('joinModal').style.display='none'">Cancel</button>
+          <button class="btn btn-primary" onclick="joinTeam()">Join</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  document.getElementById('createBtn')!.addEventListener('click', () => {
+    (document.getElementById('createModal') as HTMLElement).style.display = 'flex';
+  });
+  document.getElementById('joinBtn')!.addEventListener('click', () => {
+    (document.getElementById('joinModal') as HTMLElement).style.display = 'flex';
+  });
+
+  async function createTeam() {
+    const name = (document.getElementById('teamName') as HTMLInputElement).value.trim();
+    const desc = (document.getElementById('teamDesc') as HTMLTextAreaElement).value.trim();
+    if (!name) { alert('Team name required'); return; }
+    const res = await fetch('/api/teams', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name,description:desc}) });
+    if (res.ok) window.location.reload();
+    else alert('Failed to create team');
+  }
+
+  async function joinTeam() {
+    const code = (document.getElementById('inviteCode') as HTMLInputElement).value.trim();
+    if (!code) { alert('Invite code required'); return; }
+    const res = await fetch('/api/teams/join', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({invite_code:code}) });
+    if (res.ok) window.location.reload();
+    else { const d = await res.json() as any; alert(d.error ?? 'Failed to join'); }
+  }
+</script>

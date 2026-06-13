@@ -1,0 +1,14 @@
+name = "chartcore"
+compatibility_date = "2024-09-23"
+compatibility_flags = ["nodejs_compat"]
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "chartcore-db"
+database_id = "67a3e822-0253-4037-b179-174c124258db"
+migrations_dir = "migrations"
+
+[[kv_namespaces]]
+binding = "SESSION"
+id = "f2f01b7e431746e7910fa488e2712d54"

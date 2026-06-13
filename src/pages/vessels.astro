@@ -1,0 +1,200 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+<BaseLayout title="AIS Vessels">
+  <div style="flex:1;display:flex;flex-direction:column;overflow:hidden;position:relative" id="vessels-root">
+    <div id="ais-map" style="flex:1"></div>
+
+    <!-- Sidebar panel -->
+    <div style="position:absolute;top:0;right:0;width:300px;height:100%;background:rgba(10,22,40,0.97);border-left:1px solid var(--border);display:flex;flex-direction:column;z-index:400">
+      <div style="padding:14px 16px;border-bottom:1px solid var(--border)">
+        <div style="font-family:'Orbitron',sans-serif;font-size:12px;font-weight:700;color:var(--cyan);margin-bottom:8px">AIS VESSEL TRACKING</div>
+        <div style="display:flex;gap:8px;margin-bottom:10px">
+          <button id="refreshBtn" class="btn btn-primary btn-sm" style="flex:1;justify-content:center">⟳ Refresh</button>
+          <button id="followBtn" class="btn btn-ghost btn-sm" style="flex:1;justify-content:center">📍 My Area</button>
+        </div>
+        <div style="font-size:11px;color:var(--muted)" id="lastUpdate">–</div>
+      </div>
+
+      <!-- Filter -->
+      <div style="padding:10px 16px;border-bottom:1px solid var(--border)">
+        <input id="vesselSearch" placeholder="Search vessel name / MMSI…" style="width:100%;padding:7px 10px;border-radius:6px;font-size:12px;background:var(--panel);border:1px solid var(--border);color:var(--text);outline:none"/>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px" id="typeFilters">
+          {['All','Cargo','Tanker','Passenger','Fishing','Pleasure','Tug/Service'].map(t => (
+            <button class={`badge ${t==='All'?'badge-cyan':'badge-muted'}`} style="cursor:pointer;border:none" data-type={t}>{t}</button>
+          ))}
+        </div>
+      </div>
+
+      <!-- Vessel list -->
+      <div style="flex:1;overflow-y:auto" id="vesselList">
+        <div style="text-align:center;padding:40px 16px;color:var(--muted)">
+          <div style="font-size:24px;margin-bottom:8px">🚢</div>
+          <div style="font-size:13px">Click Refresh to load vessels in the Maldives region</div>
+          <div style="font-size:11px;margin-top:8px;color:var(--muted)">Requires AISstream.io API key in settings</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Config notice -->
+    <div id="configNotice" style="position:absolute;bottom:16px;left:16px;right:316px;background:rgba(255,187,0,0.1);border:1px solid rgba(255,187,0,0.3);border-radius:8px;padding:10px 14px;font-size:12px;color:var(--gold);z-index:500">
+      ⚠ Live AIS requires an <strong>AISstream.io</strong> API key. Set <code>AIS_API_KEY</code> in Cloudflare Pages environment variables to enable real-time vessel tracking.
+      <a href="https://aisstream.io" target="_blank" style="color:var(--cyan);margin-left:8px">Get free key →</a>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+import L from 'leaflet';
+
+const MALDIVES_BOUNDS = [[-1.5, 72.0], [8.5, 74.5]];
+
+let map: any;
+let vesselLayer: any;
+let allVessels: any[] = [];
+
+function vesselTypeLabel(t: number): string {
+  if (t >= 70 && t <= 79) return 'Cargo';
+  if (t >= 80 && t <= 89) return 'Tanker';
+  if (t >= 60 && t <= 69) return 'Passenger';
+  if (t >= 30 && t <= 39) return 'Fishing';
+  if (t >= 36 && t <= 37) return 'Pleasure';
+  if (t === 21 || t === 22 || t === 31 || t === 32) return 'Tug/Service';
+  return 'Other';
+}
+
+function vesselColor(type: string): string {
+  const map: Record<string,string> = {
+    'Cargo':'#00d4ff','Tanker':'#ff8c00','Passenger':'#ce93d8',
+    'Fishing':'#26c6da','Pleasure':'#00e676','Tug/Service':'#ffbb00','Other':'#6888a5'
+  };
+  return map[type] ?? '#6888a5';
+}
+
+function makeVesselIcon(heading: number, color: string, speed: number) {
+  const moving = speed > 0.5;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" width="20" height="20">
+    <g transform="rotate(${heading},10,10)">
+      <path d="M10 2 L13 16 L10 13 L7 16 Z" fill="${color}" stroke="white" stroke-width="1" opacity="${moving?1:0.6}"/>
+    </g>
+    ${moving?`<circle cx="10" cy="10" r="8" fill="none" stroke="${color}" stroke-width="0.5" opacity="0.3"/>` : ''}
+  </svg>`;
+  return L.divIcon({ className:'', html:svg, iconSize:[20,20], iconAnchor:[10,10] });
+}
+
+function renderVessels(vessels: any[]) {
+  if (!vesselLayer) return;
+  vesselLayer.clearLayers();
+  vessels.forEach(v => {
+    const type  = vesselTypeLabel(v.type ?? 0);
+    const color = vesselColor(type);
+    const icon  = makeVesselIcon(v.heading ?? v.course ?? 0, color, v.speed ?? 0);
+    const mk = L.marker([v.lat, v.lng], { icon }).addTo(vesselLayer);
+    mk.bindPopup(`
+      <div style="min-width:200px;font-family:Inter,sans-serif">
+        <div style="font-family:Orbitron,sans-serif;font-size:12px;color:${color};margin-bottom:6px">
+          🚢 ${v.name || 'Unknown Vessel'}
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:11px;color:#6888a5">
+          <span>MMSI</span><span style="color:#e0eaf5">${v.mmsi ?? '–'}</span>
+          <span>Type</span><span style="color:#e0eaf5">${type}</span>
+          <span>Speed</span><span style="color:#e0eaf5">${v.speed ?? 0} kts</span>
+          <span>Heading</span><span style="color:#e0eaf5">${v.heading ?? '–'}°</span>
+          <span>Flag</span><span style="color:#e0eaf5">${v.flag ?? '–'}</span>
+          <span>Dest</span><span style="color:#e0eaf5">${v.destination || '–'}</span>
+        </div>
+        <div style="font-size:10px;color:#6888a5;margin-top:6px;font-family:monospace">${v.lat?.toFixed(5)}, ${v.lng?.toFixed(5)}</div>
+      </div>
+    `);
+  });
+}
+
+function filterVessels(query: string, type: string) {
+  return allVessels.filter(v => {
+    const matchType = type === 'All' || vesselTypeLabel(v.type ?? 0) === type;
+    const matchSearch = !query || (v.name ?? '').toLowerCase().includes(query.toLowerCase()) || String(v.mmsi ?? '').includes(query);
+    return matchType && matchSearch;
+  });
+}
+
+async function loadVessels() {
+  document.getElementById('lastUpdate')!.textContent = 'Loading…';
+  try {
+    const res = await fetch('/api/vessels');
+    const data = await res.json() as any;
+    if (!data.vessels?.length) {
+      document.getElementById('lastUpdate')!.textContent = 'No vessels returned — check API key';
+      return;
+    }
+    allVessels = data.vessels;
+    renderVessels(allVessels);
+    updateVesselList(allVessels);
+    document.getElementById('lastUpdate')!.textContent = `Updated ${new Date().toLocaleTimeString()} · ${allVessels.length} vessels`;
+    document.getElementById('configNotice')!.style.display = 'none';
+  } catch {
+    document.getElementById('lastUpdate')!.textContent = 'Error loading vessels';
+  }
+}
+
+function updateVesselList(vessels: any[]) {
+  const list = document.getElementById('vesselList')!;
+  if (!vessels.length) {
+    list.innerHTML = '<div style="text-align:center;padding:30px;color:#6888a5;font-size:13px">No vessels found</div>';
+    return;
+  }
+  list.innerHTML = vessels.slice(0, 50).map(v => {
+    const type  = vesselTypeLabel(v.type ?? 0);
+    const color = vesselColor(type);
+    return `<div onclick="flyToVessel(${v.lat},${v.lng})" style="padding:10px 14px;border-bottom:1px solid #1a3050;cursor:pointer;transition:background 0.1s" onmouseenter="this.style.background='#0f1f38'" onmouseleave="this.style.background='transparent'">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px">
+        <div style="width:8px;height:8px;border-radius:50%;background:${color};flex-shrink:0"></div>
+        <span style="font-weight:600;font-size:13px;color:#e0eaf5">${v.name || 'Unknown'}</span>
+        <span style="font-size:10px;background:${color}18;color:${color};padding:1px 6px;border-radius:10px;margin-left:auto">${type}</span>
+      </div>
+      <div style="font-size:11px;color:#6888a5;font-family:monospace">MMSI: ${v.mmsi ?? '–'} · ${v.speed ?? 0}kts · ${v.heading ?? '–'}°</div>
+    </div>`;
+  }).join('');
+}
+
+(window as any).flyToVessel = function(lat: number, lng: number) {
+  map.flyTo([lat, lng], 13, { animate: true, duration: 1 });
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  map = L.map('ais-map', { center: [3.5, 73.0], zoom: 7, zoomControl: true, attributionControl: false });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map);
+  vesselLayer = L.layerGroup().addTo(map);
+
+  document.getElementById('refreshBtn')!.addEventListener('click', loadVessels);
+  document.getElementById('followBtn')!.addEventListener('click', () => {
+    navigator.geolocation?.getCurrentPosition(pos => {
+      map.setView([pos.coords.latitude, pos.coords.longitude], 10);
+    });
+  });
+
+  const search = document.getElementById('vesselSearch') as HTMLInputElement;
+  let activeType = 'All';
+  search.addEventListener('input', () => {
+    const filtered = filterVessels(search.value, activeType);
+    renderVessels(filtered);
+    updateVesselList(filtered);
+  });
+
+  document.getElementById('typeFilters')!.addEventListener('click', e => {
+    const btn = (e.target as HTMLElement).closest('button') as HTMLButtonElement;
+    if (!btn) return;
+    activeType = btn.dataset.type ?? 'All';
+    document.querySelectorAll('#typeFilters button').forEach(b => {
+      (b as HTMLElement).className = `badge ${b === btn ? 'badge-cyan' : 'badge-muted'}`;
+      (b as HTMLElement).style.cursor = 'pointer';
+    });
+    const filtered = filterVessels(search.value, activeType);
+    renderVessels(filtered);
+    updateVesselList(filtered);
+  });
+});
+</script>
+
+<style>
+  #ais-map { background: #0a1628; }
+</style>

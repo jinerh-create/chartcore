@@ -1,0 +1,47 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+<BaseLayout title="Tides">
+  <div class="page-content">
+    <div class="page-header">
+      <h1 class="page-title">Tidal Information</h1>
+    </div>
+
+    <!-- Tide stations -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-bottom:24px">
+      {[
+        { name:'Male', atoll:'North Male', lat:'4.1748', lng:'73.5089', high:'1.2m', low:'0.3m' },
+        { name:'Addu City', atoll:'Addu (Seenu)', lat:'0.6333', lng:'73.1333', high:'1.1m', low:'0.4m' },
+        { name:'Fuvahmulah', atoll:'Fuvahmulah', lat:'-0.2984', lng:'73.4231', high:'1.3m', low:'0.3m' },
+        { name:'Kulhudhuffushi', atoll:'Haa Dhaal', lat:'6.6221', lng:'73.0704', high:'1.0m', low:'0.4m' },
+        { name:'Eydhafushi', atoll:'Baa', lat:'5.1005', lng:'73.0703', high:'1.1m', low:'0.3m' },
+        { name:'Naifaru', atoll:'Lhaviyani', lat:'5.4444', lng:'73.3701', high:'1.2m', low:'0.4m' },
+      ].map(s => (
+        <div class="card">
+          <div style="font-weight:600;font-size:14px;margin-bottom:4px">{s.name}</div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:12px">{s.atoll} Atoll</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <div style="text-align:center;padding:8px;background:rgba(0,212,255,0.08);border-radius:6px">
+              <div style="font-size:10px;color:var(--muted);margin-bottom:2px">HIGH TIDE</div>
+              <div style="font-size:16px;font-weight:700;color:var(--cyan)">{s.high}</div>
+            </div>
+            <div style="text-align:center;padding:8px;background:var(--panel);border-radius:6px">
+              <div style="font-size:10px;color:var(--muted);margin-bottom:2px">LOW TIDE</div>
+              <div style="font-size:16px;font-weight:700;color:var(--text)">{s.low}</div>
+            </div>
+          </div>
+          <div style="margin-top:8px;font-size:11px;color:var(--muted);font-family:monospace">{s.lat}, {s.lng}</div>
+        </div>
+      ))}
+    </div>
+
+    <div class="card" style="border-color:rgba(255,187,0,0.3)">
+      <div style="font-family:'Orbitron',sans-serif;font-size:12px;color:var(--gold);margin-bottom:8px">⚠ DATA NOTE</div>
+      <p style="font-size:13px;color:var(--muted);line-height:1.6">
+        Tidal data shown is approximate. For live predictions, integrate a tidal API (e.g. WorldTides, NOAA).
+        Tide heights are in meters above lowest astronomical tide (LAT). Always verify against official Maldives
+        Meteorological Service charts before navigation.
+      </p>
+    </div>
+  </div>
+</BaseLayout>

@@ -1,0 +1,77 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+const user = (Astro.locals as any).user;
+---
+<BaseLayout title="Weather & Tides">
+  <div class="page-content">
+    <div class="page-header">
+      <h1 class="page-title">Weather & Tides</h1>
+      <button class="btn btn-primary" id="addBookmarkBtn">+ Add Bookmark</button>
+    </div>
+
+    <!-- Current conditions panel -->
+    <div class="card" style="margin-bottom:20px">
+      <div style="font-family:'Orbitron',sans-serif;font-size:12px;color:var(--cyan);margin-bottom:16px">MALDIVES CONDITIONS</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px">
+        {[
+          { icon:'🌡', label:'Temperature', val:'29°C', sub:'Feels like 32°C' },
+          { icon:'💨', label:'Wind', val:'12 kts', sub:'NE direction' },
+          { icon:'🌊', label:'Swell', val:'1.2m', sub:'Period 8s' },
+          { icon:'👁', label:'Visibility', val:'15 km', sub:'Clear' },
+          { icon:'☁', label:'Cloud Cover', val:'20%', sub:'Mostly clear' },
+          { icon:'💧', label:'Humidity', val:'76%', sub:'Comfortable' },
+        ].map(c => (
+          <div style="text-align:center;padding:12px;background:var(--panel);border-radius:8px">
+            <div style="font-size:24px;margin-bottom:6px">{c.icon}</div>
+            <div style="font-size:10px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.05em">{c.label}</div>
+            <div style="font-size:18px;font-weight:700;color:var(--cyan);font-family:'Orbitron',sans-serif">{c.val}</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:2px">{c.sub}</div>
+          </div>
+        ))}
+      </div>
+      <div style="margin-top:12px;padding:10px 14px;background:var(--navy);border-radius:8px;font-size:12px;color:var(--muted)">
+        ℹ Live weather data requires an OpenWeatherMap API key. Configure in admin settings.
+      </div>
+    </div>
+
+    <!-- Tide chart placeholder -->
+    <div class="card" style="margin-bottom:20px">
+      <div style="font-family:'Orbitron',sans-serif;font-size:12px;color:var(--cyan);margin-bottom:16px">TIDE CHART — Male, Maldives</div>
+      <div style="height:120px;display:flex;align-items:center;justify-content:center;background:var(--panel);border-radius:8px;color:var(--muted);font-size:13px">
+        <div style="text-align:center">
+          <div style="font-size:24px;margin-bottom:8px">🌊</div>
+          Connect to tide data API for live tide predictions
+        </div>
+      </div>
+      <div style="margin-top:12px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center">
+        {[
+          { time:'04:20', height:'0.3m', type:'LOW' },
+          { time:'10:45', height:'1.1m', type:'HIGH' },
+          { time:'17:10', height:'0.4m', type:'LOW' },
+          { time:'23:30', height:'1.2m', type:'HIGH' },
+        ].map(t => (
+          <div style="padding:10px;background:var(--panel);border-radius:8px">
+            <div style={`font-size:10px;font-weight:700;margin-bottom:4px;color:${t.type==='HIGH'?'var(--cyan)':'var(--muted)'}`}>{t.type}</div>
+            <div style="font-size:16px;font-weight:700;color:var(--text)">{t.height}</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:2px">{t.time}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    <!-- 5-day forecast placeholder -->
+    <div class="card">
+      <div style="font-family:'Orbitron',sans-serif;font-size:12px;color:var(--cyan);margin-bottom:16px">5-DAY FORECAST</div>
+      <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px">
+        {['Mon','Tue','Wed','Thu','Fri'].map((day,i) => (
+          <div style="text-align:center;padding:12px 8px;background:var(--panel);border-radius:8px">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:6px">{day}</div>
+            <div style="font-size:20px;margin-bottom:6px">☀</div>
+            <div style="font-size:13px;font-weight:600">{28+i}°</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:4px">{8+i} kts</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>
+</BaseLayout>

@@ -1,0 +1,90 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { listRoutes } from '../lib/db';
+
+const user   = (Astro.locals as any).user;
+const db     = (Astro.locals as any).db as D1Database;
+const routes = await listRoutes(db, user.id);
+---
+<BaseLayout title="Routes">
+  <div class="page-content">
+    <div class="page-header">
+      <h1 class="page-title">Routes</h1>
+      <button class="btn btn-primary" id="newRouteBtn">+ New Route</button>
+    </div>
+
+    {routes.length === 0 ? (
+      <div style="text-align:center;padding:60px 20px;color:var(--muted)">
+        <div style="font-size:32px;margin-bottom:12px">🗺</div>
+        <div>No routes yet. Create a route by adding waypoints on the map.</div>
+      </div>
+    ) : (
+      <div style="display:flex;flex-direction:column;gap:10px">
+        {routes.map(r => {
+          const wps = JSON.parse(r.waypoints) as any[];
+          return (
+            <div class="card">
+              <div style="display:flex;align-items:center;gap:12px">
+                <div style={`width:4px;height:48px;border-radius:2px;background:${r.color};flex-shrink:0`}/>
+                <div style="flex:1">
+                  <div style="font-weight:600;font-size:15px;margin-bottom:4px">{r.name}</div>
+                  {r.description && <div style="font-size:12px;color:var(--muted);margin-bottom:6px">{r.description}</div>}
+                  <div style="display:flex;gap:16px;font-size:12px;color:var(--muted)">
+                    <span>⊙ {wps.length} waypoints</span>
+                    {r.total_nm && <span>↔ {r.total_nm} NM</span>}
+                    {r.estimated_hrs && <span>⏱ {r.estimated_hrs}h</span>}
+                    {r.fuel_liters && <span>⛽ {r.fuel_liters}L</span>}
+                  </div>
+                </div>
+                <div style="display:flex;gap:8px">
+                  <a href={`/?route=${r.id}`} class="btn btn-ghost btn-sm">View</a>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    )}
+  </div>
+
+  <!-- New Route Modal -->
+  <div id="routeModal" style="display:none" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-title">New Route</span>
+        <button onclick="document.getElementById('routeModal').style.display='none'" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px">×</button>
+      </div>
+      <div class="modal-body">
+        <p style="color:var(--muted);font-size:13px;margin-bottom:16px">
+          Open the map and click waypoints to build a route, or enter coordinates manually below.
+        </p>
+        <div class="field">
+          <label>Route Name *</label>
+          <input class="input" id="routeName" placeholder="e.g. Male to Ari Atoll"/>
+        </div>
+        <div class="field">
+          <label>Description</label>
+          <input class="input" id="routeDesc" placeholder="Optional notes"/>
+        </div>
+        <div class="field">
+          <label>Vessel Speed (knots)</label>
+          <input class="input" id="routeSpeed" type="number" value="20" min="1" max="60"/>
+        </div>
+        <div class="field">
+          <label>Color</label>
+          <input class="input" id="routeColor" type="color" value="#00d4ff" style="height:40px;padding:4px"/>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="document.getElementById('routeModal').style.display='none'">Cancel</button>
+        <a href="/?newRoute=1" class="btn btn-primary">Open Map to Draw Route</a>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  document.getElementById('newRouteBtn')!.addEventListener('click', () => {
+    (document.getElementById('routeModal') as HTMLElement).style.display = 'flex';
+  });
+</script>

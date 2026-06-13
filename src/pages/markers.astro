@@ -1,0 +1,69 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { listMarkers } from '../lib/db';
+
+const user = (Astro.locals as any).user;
+const db   = (Astro.locals as any).db as D1Database;
+const cat  = Astro.url.searchParams.get('cat') ?? '';
+
+const markers = await listMarkers(db, { userId: user.id, category: cat || undefined });
+
+const CATS = [
+  'island','anchorage','fuel','beach','dive','fishing','resort','danger',
+  'harbor','surf','shark','emergency','reef','wreck','buoy','channel','sandbank','custom'
+];
+const CAT_ICONS: Record<string,string> = {
+  island:'🏝',anchorage:'⚓',fuel:'⛽',beach:'🏖',dive:'🤿',fishing:'🎣',resort:'🏨',
+  danger:'⚠',harbor:'🚢',surf:'🏄',shark:'🦈',emergency:'🆘',reef:'🪸',wreck:'🛳',
+  buoy:'🔴',channel:'↔',sandbank:'⬜',custom:'📍'
+};
+---
+<BaseLayout title="Markers">
+  <div class="page-content">
+    <div class="page-header">
+      <h1 class="page-title">My Markers</h1>
+      <a href="/?addMode=1" class="btn btn-primary">+ Add on Map</a>
+    </div>
+
+    <!-- Category filter -->
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px">
+      <a href="/markers" class={`badge ${!cat ? 'badge-cyan' : 'badge-muted'}`} style="cursor:pointer;text-decoration:none">All ({markers.length})</a>
+      {CATS.filter(c => markers.some(m => m.category === c)).map(c => (
+        <a href={`/markers?cat=${c}`} class={`badge ${cat === c ? 'badge-cyan' : 'badge-muted'}`} style="cursor:pointer;text-decoration:none">
+          {CAT_ICONS[c]} {c.charAt(0).toUpperCase()+c.slice(1)}
+          ({markers.filter(m => m.category === c).length})
+        </a>
+      ))}
+    </div>
+
+    <!-- Marker list -->
+    {markers.length === 0 ? (
+      <div style="text-align:center;padding:60px 20px;color:var(--muted)">
+        <div style="font-size:32px;margin-bottom:12px">📍</div>
+        <div style="font-size:14px">No markers yet. Click + Add on Map to create your first marker.</div>
+      </div>
+    ) : (
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px">
+        {markers.map(m => (
+          <div class="card" style="cursor:pointer" onclick={`window.location='/markers/${m.id}'`}>
+            <div style="display:flex;align-items:flex-start;gap:12px">
+              <div style="font-size:22px;flex-shrink:0">{CAT_ICONS[m.category] ?? '📍'}</div>
+              <div style="flex:1;min-width:0">
+                <div style="font-weight:600;font-size:14px;color:var(--text);margin-bottom:4px">{m.name}</div>
+                {m.description && <div style="font-size:12px;color:var(--muted);margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{m.description}</div>}
+                <div style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted)">
+                  <span style="font-family:monospace">{m.lat.toFixed(4)}, {m.lng.toFixed(4)}</span>
+                  {m.depth && <span>· {m.depth}m</span>}
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+                {m.is_public ? <span class="badge badge-green">Public</span> : <span class="badge badge-muted">Private</span>}
+                {m.is_verified ? <span class="badge badge-gold">✓ Verified</span> : null}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    )}
+  </div>
+</BaseLayout>

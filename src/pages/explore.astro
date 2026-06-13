@@ -1,0 +1,135 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { listMvIslands, listMvDiveSites } from '../lib/db';
+
+const db      = (Astro.locals as any).db as D1Database;
+const tab     = Astro.url.searchParams.get('tab') ?? 'islands';
+const atolls  = Astro.url.searchParams.get('atoll') ?? '';
+
+const [islands, diveSites] = await Promise.all([
+  listMvIslands(db, { atoll: atolls || undefined }),
+  listMvDiveSites(db, atolls || undefined),
+]);
+
+const allAtolls = [...new Set(islands.map(i => i.atoll))].sort();
+const resorts   = islands.filter(i => i.island_type === 'resort');
+const inhabited = islands.filter(i => i.island_type === 'inhabited');
+const harbors   = islands.filter(i => i.has_harbor);
+const fuelStops = islands.filter(i => i.has_fuel);
+---
+<BaseLayout title="Explore Maldives">
+  <div class="page-content">
+    <div class="page-header">
+      <h1 class="page-title">Explore Maldives</h1>
+      <select class="input" style="width:200px" onchange="window.location='/explore?tab={tab}&atoll='+this.value">
+        <option value="">All Atolls</option>
+        {allAtolls.map(a => <option value={a} selected={a===atolls}>{a}</option>)}
+      </select>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-row" style="margin-bottom:20px">
+      <div class="stat-card"><div class="stat-num">{islands.length}</div><div class="stat-lbl">Islands</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:var(--purple)">{resorts.length}</div><div class="stat-lbl">Resorts</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:var(--gold)">{harbors.length}</div><div class="stat-lbl">Harbors</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:var(--gold)">{fuelStops.length}</div><div class="stat-lbl">Fuel Stops</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:#4fc3f7">{diveSites.length}</div><div class="stat-lbl">Dive Sites</div></div>
+    </div>
+
+    <!-- Tabs -->
+    <div style="display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:20px">
+      {[['islands','Islands'],['resorts','Resorts'],['dive','Dive Sites'],['harbors','Harbors'],['fuel','Fuel Stops']].map(([t,l]) => (
+        <a href={`/explore?tab=${t}${atolls?'&atoll='+atolls:''}`}
+          style={`padding:10px 16px;font-size:13px;font-weight:500;border-bottom:2px solid ${tab===t?'var(--cyan)':'transparent'};color:${tab===t?'var(--cyan)':'var(--muted)'};text-decoration:none;transition:all 0.15s`}>
+          {l}
+        </a>
+      ))}
+    </div>
+
+    <!-- Content -->
+    {tab === 'islands' && (
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px">
+        {inhabited.map(isl => (
+          <div class="card">
+            <div style="font-weight:600;font-size:14px;margin-bottom:4px">{isl.name}</div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px">{isl.atoll} Atoll</div>
+            {isl.population && <div style="font-size:12px;color:var(--text);margin-bottom:6px">👥 {isl.population.toLocaleString()} residents</div>}
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              {isl.has_harbor  && <span class="badge badge-cyan">Harbor</span>}
+              {isl.has_fuel    && <span class="badge badge-gold">Fuel</span>}
+              {isl.has_airport && <span class="badge badge-green">Airport</span>}
+              {isl.has_hospital&& <span class="badge badge-red">Hospital</span>}
+            </div>
+            <div style="margin-top:8px;font-size:11px;color:var(--muted);font-family:monospace">
+              {isl.lat.toFixed(4)}, {isl.lng.toFixed(4)}
+            </div>
+          </div>
+        ))}
+      </div>
+    )}
+
+    {tab === 'resorts' && (
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px">
+        {resorts.map(isl => (
+          <div class="card">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between">
+              <div>
+                <div style="font-weight:600;font-size:14px;margin-bottom:2px">{isl.resort_name ?? isl.name}</div>
+                <div style="font-size:12px;color:var(--muted)">{isl.atoll} Atoll · {isl.name}</div>
+              </div>
+              {isl.resort_stars && <div style="font-size:14px">{'⭐'.repeat(isl.resort_stars)}</div>}
+            </div>
+            <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
+              {isl.has_harbor  && <span class="badge badge-cyan">Private Jetty</span>}
+              {isl.has_airport && <span class="badge badge-green">Airstrip</span>}
+            </div>
+          </div>
+        ))}
+      </div>
+    )}
+
+    {tab === 'dive' && (
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px">
+        {diveSites.map(site => (
+          <div class="card">
+            <div style="font-weight:600;font-size:14px;color:var(--cyan);margin-bottom:4px">🤿 {site.name}</div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px">{site.atoll} Atoll</div>
+            {site.site_type && <span class="badge badge-cyan" style="margin-bottom:8px">{site.site_type}</span>}
+            <div style="display:flex;gap:16px;font-size:12px;color:var(--muted)">
+              {site.depth_max && <span>⬇ {site.depth_min}–{site.depth_max}m</span>}
+              {site.current && <span>〜 {site.current} current</span>}
+              {site.visibility && <span>👁 {site.visibility}</span>}
+            </div>
+            {site.description && <div style="font-size:12px;color:var(--text);margin-top:8px">{site.description}</div>}
+          </div>
+        ))}
+      </div>
+    )}
+
+    {tab === 'harbors' && (
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px">
+        {harbors.map(isl => (
+          <div class="card">
+            <div style="font-weight:600;font-size:14px;margin-bottom:4px">🚢 {isl.name}</div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px">{isl.atoll} Atoll</div>
+            {isl.has_fuel && <span class="badge badge-gold">⛽ Fuel Available</span>}
+            <div style="margin-top:8px;font-size:11px;color:var(--muted);font-family:monospace">{isl.lat.toFixed(4)}, {isl.lng.toFixed(4)}</div>
+          </div>
+        ))}
+      </div>
+    )}
+
+    {tab === 'fuel' && (
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px">
+        {fuelStops.map(isl => (
+          <div class="card">
+            <div style="font-weight:600;font-size:14px;margin-bottom:4px">⛽ {isl.name}</div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px">{isl.atoll} Atoll</div>
+            {isl.has_harbor && <span class="badge badge-cyan">Harbor</span>}
+            <div style="margin-top:8px;font-size:11px;color:var(--muted);font-family:monospace">{isl.lat.toFixed(4)}, {isl.lng.toFixed(4)}</div>
+          </div>
+        ))}
+      </div>
+    )}
+  </div>
+</BaseLayout>

@@ -1,0 +1,212 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+<BaseLayout title="Navigation Tools">
+  <div class="page-content">
+    <div class="page-header">
+      <h1 class="page-title">Navigation Tools</h1>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px">
+
+      <!-- Distance Calculator -->
+      <div class="card">
+        <div style="font-family:'Orbitron',sans-serif;font-size:12px;color:var(--cyan);margin-bottom:14px">⊙ DISTANCE CALCULATOR</div>
+        <div class="field">
+          <label>From (lat, lng)</label>
+          <input class="input" id="fromCoord" placeholder="4.1748, 73.5089"/>
+        </div>
+        <div class="field">
+          <label>To (lat, lng)</label>
+          <input class="input" id="toCoord" placeholder="3.2028, 73.0000"/>
+        </div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="calcDist()">Calculate</button>
+        <div id="distResult" style="display:none;margin-top:12px;padding:12px;background:var(--panel);border-radius:8px;text-align:center">
+          <div style="font-size:22px;font-weight:700;color:var(--cyan);font-family:'Orbitron',sans-serif" id="distNm">–</div>
+          <div style="font-size:11px;color:var(--muted)">Nautical Miles</div>
+          <div style="font-size:14px;color:var(--text);margin-top:6px" id="distKm">–</div>
+        </div>
+      </div>
+
+      <!-- ETA Calculator -->
+      <div class="card">
+        <div style="font-family:'Orbitron',sans-serif;font-size:12px;color:var(--gold);margin-bottom:14px">⏱ ETA CALCULATOR</div>
+        <div class="field">
+          <label>Distance (NM)</label>
+          <input class="input" id="etaDist" type="number" placeholder="50" min="0.1" step="0.1"/>
+        </div>
+        <div class="field">
+          <label>Vessel Speed (knots)</label>
+          <input class="input" id="etaSpeed" type="number" placeholder="20" min="1" max="60"/>
+        </div>
+        <div class="field">
+          <label>Departure Time</label>
+          <input class="input" id="etaDep" type="datetime-local"/>
+        </div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="calcETA()">Calculate ETA</button>
+        <div id="etaResult" style="display:none;margin-top:12px;padding:12px;background:var(--panel);border-radius:8px;text-align:center">
+          <div style="font-size:18px;font-weight:700;color:var(--gold);font-family:'Orbitron',sans-serif" id="etaTime">–</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px" id="etaDuration">–</div>
+        </div>
+      </div>
+
+      <!-- Fuel Calculator -->
+      <div class="card">
+        <div style="font-family:'Orbitron',sans-serif;font-size:12px;color:var(--gold);margin-bottom:14px">⛽ FUEL CALCULATOR</div>
+        <div class="field">
+          <label>Distance (NM)</label>
+          <input class="input" id="fuelDist" type="number" placeholder="100"/>
+        </div>
+        <div class="field">
+          <label>Consumption (L/hr)</label>
+          <input class="input" id="fuelRate" type="number" placeholder="45"/>
+        </div>
+        <div class="field">
+          <label>Speed (knots)</label>
+          <input class="input" id="fuelSpeed" type="number" placeholder="20"/>
+        </div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="calcFuel()">Calculate</button>
+        <div id="fuelResult" style="display:none;margin-top:12px;padding:12px;background:var(--panel);border-radius:8px;text-align:center">
+          <div style="font-size:22px;font-weight:700;color:var(--gold);font-family:'Orbitron',sans-serif" id="fuelLitres">–</div>
+          <div style="font-size:11px;color:var(--muted)">Litres Required</div>
+          <div style="font-size:13px;color:var(--text);margin-top:4px" id="fuelHrs">–</div>
+        </div>
+      </div>
+
+      <!-- Compass / Bearing -->
+      <div class="card">
+        <div style="font-family:'Orbitron',sans-serif;font-size:12px;color:var(--green);margin-bottom:14px">🧭 BEARING CALCULATOR</div>
+        <div class="field">
+          <label>From (lat, lng)</label>
+          <input class="input" id="brFrom" placeholder="4.1748, 73.5089"/>
+        </div>
+        <div class="field">
+          <label>To (lat, lng)</label>
+          <input class="input" id="brTo" placeholder="3.2028, 72.8500"/>
+        </div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="calcBearing()">Calculate Bearing</button>
+        <div id="brResult" style="display:none;margin-top:12px;padding:12px;background:var(--panel);border-radius:8px;text-align:center">
+          <div style="font-size:28px;font-weight:700;color:var(--green);font-family:'Orbitron',sans-serif" id="brDeg">–°</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px" id="brCard">–</div>
+        </div>
+      </div>
+
+      <!-- Coordinate Converter -->
+      <div class="card">
+        <div style="font-family:'Orbitron',sans-serif;font-size:12px;color:var(--cyan);margin-bottom:14px">⊕ COORDINATE CONVERTER</div>
+        <div class="field">
+          <label>Decimal Degrees (DD)</label>
+          <input class="input" id="ddInput" placeholder="4.1748, 73.5089"/>
+        </div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center;margin-bottom:12px" onclick="convertCoords()">Convert to DMS</button>
+        <div class="field">
+          <label>Result (DMS)</label>
+          <input class="input" id="dmsOutput" readonly placeholder="4°10'29.3&quot;N, 73°30'32.0&quot;E"/>
+        </div>
+      </div>
+
+      <!-- Emergency Info -->
+      <div class="card" style="border-color:rgba(255,59,92,0.3)">
+        <div style="font-family:'Orbitron',sans-serif;font-size:12px;color:var(--red);margin-bottom:14px">🆘 EMERGENCY CONTACTS</div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          {[
+            { label:'MNDF Coast Guard', num:'191' },
+            { label:'Maldives Police Service', num:'119' },
+            { label:'Ambulance / Medical', num:'102' },
+            { label:'MRCC Male', num:'+960 333 5633' },
+            { label:'Male Harbor Control', num:'+960 332 3849' },
+            { label:'Distress Channel', num:'VHF Ch 16' },
+          ].map(c => (
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:var(--panel);border-radius:6px">
+              <span style="font-size:13px">{c.label}</span>
+              <span style="font-size:13px;font-weight:700;color:var(--red);font-family:monospace">{c.num}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+function toRad(d: number) { return d * Math.PI / 180; }
+function parseCoord(s: string): [number,number] | null {
+  const parts = s.split(',').map(p => parseFloat(p.trim()));
+  if (parts.length !== 2 || parts.some(isNaN)) return null;
+  return [parts[0], parts[1]];
+}
+
+(window as any).calcDist = function() {
+  const a = parseCoord((document.getElementById('fromCoord') as HTMLInputElement).value);
+  const b = parseCoord((document.getElementById('toCoord') as HTMLInputElement).value);
+  if (!a || !b) { alert('Enter valid coordinates'); return; }
+  const R = 3440.065;
+  const dLat = toRad(b[0]-a[0]), dLon = toRad(b[1]-a[1]);
+  const x = Math.sin(dLat/2)**2 + Math.cos(toRad(a[0]))*Math.cos(toRad(b[0]))*Math.sin(dLon/2)**2;
+  const nm = R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1-x));
+  (document.getElementById('distNm') as HTMLElement).textContent = nm.toFixed(2) + ' NM';
+  (document.getElementById('distKm') as HTMLElement).textContent = (nm * 1.852).toFixed(2) + ' km';
+  (document.getElementById('distResult') as HTMLElement).style.display = 'block';
+};
+
+(window as any).calcETA = function() {
+  const dist  = parseFloat((document.getElementById('etaDist') as HTMLInputElement).value);
+  const speed = parseFloat((document.getElementById('etaSpeed') as HTMLInputElement).value);
+  const dep   = (document.getElementById('etaDep') as HTMLInputElement).value;
+  if (!dist || !speed) { alert('Enter distance and speed'); return; }
+  const hrs = dist / speed;
+  const h = Math.floor(hrs), m = Math.round((hrs-h)*60);
+  (document.getElementById('etaDuration') as HTMLElement).textContent = `Duration: ${h}h ${m}m`;
+  if (dep) {
+    const eta = new Date(dep);
+    eta.setTime(eta.getTime() + hrs*3600000);
+    (document.getElementById('etaTime') as HTMLElement).textContent = eta.toLocaleString();
+  } else {
+    (document.getElementById('etaTime') as HTMLElement).textContent = `${h}h ${m}m`;
+  }
+  (document.getElementById('etaResult') as HTMLElement).style.display = 'block';
+};
+
+(window as any).calcFuel = function() {
+  const dist  = parseFloat((document.getElementById('fuelDist') as HTMLInputElement).value);
+  const rate  = parseFloat((document.getElementById('fuelRate') as HTMLInputElement).value);
+  const speed = parseFloat((document.getElementById('fuelSpeed') as HTMLInputElement).value);
+  if (!dist || !rate || !speed) { alert('Enter all fields'); return; }
+  const hrs = dist / speed;
+  const litres = Math.ceil(rate * hrs);
+  (document.getElementById('fuelLitres') as HTMLElement).textContent = litres.toLocaleString() + 'L';
+  (document.getElementById('fuelHrs') as HTMLElement).textContent = `Travel time: ${hrs.toFixed(1)}h`;
+  (document.getElementById('fuelResult') as HTMLElement).style.display = 'block';
+};
+
+(window as any).calcBearing = function() {
+  const a = parseCoord((document.getElementById('brFrom') as HTMLInputElement).value);
+  const b = parseCoord((document.getElementById('brTo') as HTMLInputElement).value);
+  if (!a || !b) { alert('Enter valid coordinates'); return; }
+  const dLon = toRad(b[1]-a[1]);
+  const lat1 = toRad(a[0]), lat2 = toRad(b[0]);
+  const y = Math.sin(dLon) * Math.cos(lat2);
+  const x = Math.cos(lat1)*Math.sin(lat2) - Math.sin(lat1)*Math.cos(lat2)*Math.cos(dLon);
+  const bearing = (Math.atan2(y,x)*180/Math.PI + 360) % 360;
+  const cards = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  const card = cards[Math.round(bearing/22.5)%16];
+  (document.getElementById('brDeg') as HTMLElement).textContent = bearing.toFixed(1) + '°';
+  (document.getElementById('brCard') as HTMLElement).textContent = card;
+  (document.getElementById('brResult') as HTMLElement).style.display = 'block';
+};
+
+(window as any).convertCoords = function() {
+  const c = parseCoord((document.getElementById('ddInput') as HTMLInputElement).value);
+  if (!c) { alert('Enter valid decimal coordinates'); return; }
+  function toDMS(dd: number, isLat: boolean) {
+    const dir = isLat ? (dd>=0?'N':'S') : (dd>=0?'E':'W');
+    const abs = Math.abs(dd);
+    const d = Math.floor(abs);
+    const m = Math.floor((abs-d)*60);
+    const s = ((abs-d-m/60)*3600).toFixed(1);
+    return `${d}°${m}'${s}"${dir}`;
+  }
+  (document.getElementById('dmsOutput') as HTMLInputElement).value = `${toDMS(c[0],true)}, ${toDMS(c[1],false)}`;
+};
+</script>

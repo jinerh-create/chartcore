@@ -1,0 +1,129 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+const user = (Astro.locals as any).user;
+const db   = (Astro.locals as any).db as D1Database;
+const tracksResult = await db.prepare(
+  'SELECT * FROM tracks WHERE user_id = ? ORDER BY created_at DESC'
+).bind(user.id).all<any>();
+const tracks = tracksResult.results ?? [];
+---
+<BaseLayout title="GPS Tracks">
+  <div class="page-content">
+    <div class="page-header">
+      <h1 class="page-title">GPS Tracks</h1>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost" id="importGPXBtn">Import GPX</button>
+        <a href="/" class="btn btn-primary">Record on Map</a>
+      </div>
+    </div>
+
+    <!-- Live record info -->
+    <div class="card" style="margin-bottom:20px;border-color:rgba(0,212,255,0.3)">
+      <div style="display:flex;align-items:center;gap:14px">
+        <div style="font-size:28px">🛰</div>
+        <div>
+          <div style="font-weight:600;font-size:14px;margin-bottom:4px">Live Track Recording</div>
+          <div style="font-size:12px;color:var(--muted)">Open the map and enable GPS tracking to record your voyage in real time. Tracks are saved automatically every 30 seconds.</div>
+        </div>
+        <a href="/" class="btn btn-primary" style="flex-shrink:0">Open Map</a>
+      </div>
+    </div>
+
+    {tracks.length === 0 ? (
+      <div style="text-align:center;padding:60px 20px;color:var(--muted)">
+        <div style="font-size:32px;margin-bottom:12px">🛳</div>
+        <div>No tracks recorded yet. Start navigating to record your first track.</div>
+      </div>
+    ) : (
+      <div style="display:flex;flex-direction:column;gap:10px">
+        {tracks.map((t: any) => {
+          let pts = 0;
+          try { pts = JSON.parse(t.points).length; } catch {}
+          return (
+            <div class="card">
+              <div style="display:flex;align-items:center;gap:12px">
+                <div style="font-size:22px">🗺</div>
+                <div style="flex:1">
+                  <div style="font-weight:600;font-size:14px;margin-bottom:4px">{t.name}</div>
+                  <div style="display:flex;gap:16px;font-size:12px;color:var(--muted)">
+                    <span>⊙ {pts} points</span>
+                    {t.total_nm && <span>↔ {t.total_nm} NM</span>}
+                    {t.started_at && <span>📅 {new Date(t.started_at).toLocaleDateString()}</span>}
+                  </div>
+                </div>
+                <div style="display:flex;gap:8px">
+                  <button class="btn btn-ghost btn-sm" onclick={`exportGPX('${t.id}')`}>Export GPX</button>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    )}
+
+    <!-- GPX import modal -->
+    <div id="gpxModal" style="display:none" class="modal-backdrop">
+      <div class="modal">
+        <div class="modal-header">
+          <span class="modal-title">Import GPX Track</span>
+          <button onclick="document.getElementById('gpxModal').style.display='none'" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="field">
+            <label>Track Name</label>
+            <input class="input" id="gpxName" placeholder="e.g. Male to Ari 2026-01-15"/>
+          </div>
+          <div class="field">
+            <label>GPX File</label>
+            <input type="file" accept=".gpx" id="gpxFile" class="input" style="padding:6px"/>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" onclick="document.getElementById('gpxModal').style.display='none'">Cancel</button>
+          <button class="btn btn-primary" onclick="doImportGPX()">Import</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  document.getElementById('importGPXBtn')!.addEventListener('click', () => {
+    (document.getElementById('gpxModal') as HTMLElement).style.display = 'flex';
+  });
+
+  async function doImportGPX() {
+    const name = (document.getElementById('gpxName') as HTMLInputElement).value.trim();
+    const file = (document.getElementById('gpxFile') as HTMLInputElement).files?.[0];
+    if (!name || !file) { alert('Name and file required'); return; }
+    const text = await file.text();
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(text, 'text/xml');
+    const trkpts = doc.querySelectorAll('trkpt');
+    const points: any[] = [];
+    trkpts.forEach(pt => {
+      const lat = parseFloat(pt.getAttribute('lat') ?? '0');
+      const lng = parseFloat(pt.getAttribute('lon') ?? '0');
+      const ts  = pt.querySelector('time')?.textContent ?? '';
+      points.push({ lat, lng, ts });
+    });
+    if (!points.length) { alert('No track points found in GPX'); return; }
+    const res = await fetch('/api/tracks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, points }),
+    });
+    if (res.ok) { window.location.reload(); }
+    else { alert('Import failed'); }
+  }
+
+  (window as any).exportGPX = async function(id: string) {
+    const res = await fetch(`/api/tracks/${id}/gpx`);
+    if (!res.ok) { alert('Export failed'); return; }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `track_${id}.gpx`; a.click();
+    URL.revokeObjectURL(url);
+  };
+</script>
